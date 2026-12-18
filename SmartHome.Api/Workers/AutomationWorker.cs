@@ -27,6 +27,7 @@ namespace SmartHome.Api.Workers
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
+            int tickCount = 0;
             using (var timer = new PeriodicTimer(TimeSpan.FromSeconds(10)))
             {
                 while (!stoppingToken.IsCancellationRequested)
@@ -41,6 +42,12 @@ namespace SmartHome.Api.Workers
                             {
                                 _logger.LogInformation("Executed {Count} scheduled automation(s).", fired);
                                 await _broadcaster.BroadcastStateChangedAsync("automation_triggered", null, stoppingToken);
+                            }
+
+                            // Periodically keep ActivityLogs bounded (~every 15 minutes)
+                            if (++tickCount % 90 == 0)
+                            {
+                                await service.PruneOldActivityLogsAsync(stoppingToken);
                             }
                         }
                     }

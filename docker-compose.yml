@@ -1,0 +1,19 @@
+services:
+  smarthome:
+    build: .
+    container_name: atelier-smarthome
+    ports:
+      - "5000:5000"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - SMARTHOME_NO_BROWSER=1
+      - SMARTHOME_DB_PATH=/data/smarthome.db
+      # Optional: pass your own AI API key via environment
+      # - GEMINI_API_KEY=your_key_here
+      # - OPENAI_API_KEY=your_key_here
+    volumes:
+      - smarthome_data:/data
+    restart: unless-stopped
+
+volumes:
+  smarthome_data:

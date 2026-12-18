@@ -111,4 +111,17 @@ namespace SmartHome.Api.Contracts
         public string ActionType { get; set; } = "RunScene";
         public string TargetName { get; set; } = string.Empty;
     }
+
+    public sealed class AiThemePromptRequest
+    {
+        public string Prompt { get; set; } = string.Empty;
+        public string? Provider { get; set; } = "auto"; // auto | builtin | gemini | openai
+        public string? ApiKey { get; set; }
+        public string? ImageMode { get; set; } = "auto"; // auto (hybrid) | ai | stock
+    }
+
+    public sealed class SetBackgroundRequest
+    {
+        public string ImageUrl { get; set; } = string.Empty;
+    }
 }

@@ -1,0 +1,19 @@
+{
+  "name": "Atelier SmartHome",
+  "short_name": "Atelier Home",
+  "description": "Smart home control hub with real-time sync and AI UI customization.",
+  "start_url": "/mobile/",
+  "scope": "/mobile/",
+  "display": "standalone",
+  "background_color": "#F3EFE7",
+  "theme_color": "#D95338",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/mobile/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

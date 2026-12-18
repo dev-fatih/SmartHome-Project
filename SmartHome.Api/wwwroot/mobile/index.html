@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0" />
+    <meta name="theme-color" content="#D95338" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>Atelier Home — Mobile</title>
+    <link rel="manifest" href="/mobile/manifest.webmanifest" />
+    <link rel="icon" href="/mobile/icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/mobile/mobile.css" />
+</head>
+<body>
+    <div class="m-ambient" aria-hidden="true">
+        <div class="m-orb m-orb-1"></div>
+        <div class="m-orb m-orb-2"></div>
+    </div>
+
+    <div class="m-shell">
+        <!-- App Bar -->
+        <header class="m-topbar">
+            <div class="m-brand">
+                <div class="m-logo">
+                    <svg viewBox="0 0 28 28" fill="none">
+                        <path d="M4.5 13.5L14 5.5L23.5 13.5V22.5C23.5 23.2 22.9 23.8 22.2 23.8H5.8C5.1 23.8 4.5 23.2 4.5 22.5V13.5Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+                        <circle cx="14" cy="16.5" r="2.6" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 data-brand-title>Atelier Home</h1>
+                    <div class="m-status">
+                        <span class="m-dot" id="mLiveDot"></span>
+                        <span id="mEnergyPill">0 W · Live</span>
+                    </div>
+                </div>
+            </div>
+            <div class="m-top-actions">
+                <button id="mAllOffBtn" class="m-circle-btn" type="button" title="All Off" aria-label="Turn all devices off">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M10 3v6m4.24-3.24a6 6 0 11-8.48 0" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </button>
+                <button id="mOpenAddBtn" class="m-circle-btn m-circle-primary" type="button" title="Add Device" aria-label="Add device">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: HOME ==================== -->
+        <section id="tabHome" class="m-tab-view">
+            <div class="m-summary-strip">
+                <div class="m-stat"><strong id="mStatActive">0</strong><span>Active</span></div>
+                <div class="m-stat"><strong id="mStatTotal">0</strong><span>Devices</span></div>
+                <div class="m-stat"><strong id="mStatWatts">0W</strong><span>Power</span></div>
+            </div>
+
+            <div class="m-rooms-scroll" id="mRoomChips"></div>
+            <div class="m-devices-list" id="mDevicesList"></div>
+        </section>
+
+        <!-- ==================== TAB 2: SCENES ==================== -->
+        <section id="tabScenes" class="m-tab-view hidden">
+            <div class="m-section-head">
+                <h2>One-Tap Scenes</h2>
+                <button id="mQuickSnapshotBtn" class="m-pill-btn" type="button">+ Save Current</button>
+            </div>
+            <div class="m-scenes-grid" id="mScenesGrid"></div>
+        </section>
+
+        <!-- ==================== TAB 3: AI STUDIO ==================== -->
+        <section id="tabAi" class="m-tab-view hidden">
+            <div class="m-section-head">
+                <h2>AI UI Studio</h2>
+                <button id="mAiResetBtn" class="m-pill-btn" type="button">Reset Default</button>
+            </div>
+            <p class="m-helper">Connect your own AI or use the built-in engine to reshape both Mobile &amp; Desktop UI safely without touching code.</p>
+
+            <form id="mAiForm" class="m-card m-ai-form" novalidate>
+                <div class="m-field">
+                    <label for="mAiProvider">AI Provider</label>
+                    <select id="mAiProvider">
+                        <option value="builtin">Built-in Smart Engine (Free)</option>
+                        <option value="gemini">Google Gemini (BYOK)</option>
+                        <option value="openai">OpenAI GPT-4o-mini (BYOK)</option>
+                    </select>
+                </div>
+
+                <div class="m-field hidden" id="mAiKeyWrap">
+                    <label for="mAiKey">API Key (Stored Locally)</label>
+                    <input id="mAiKey" type="password" placeholder="Paste Gemini or OpenAI key" autocomplete="off" />
+                </div>
+
+                <div class="m-field">
+                    <label for="mAiImageMode">Background Image Mode</label>
+                    <select id="mAiImageMode">
+                        <option value="auto">Smart Hybrid (AI + Stock Fallback)</option>
+                        <option value="ai">Try AI Image First</option>
+                        <option value="stock">Fast Stock Only</option>
+                    </select>
+                </div>
+
+                <div class="m-field">
+                    <label for="mAiPrompt">What style do you want?</label>
+                    <textarea id="mAiPrompt" rows="3" placeholder="e.g. 'Kyoto zen minimal cream and green' or 'Neon cyberpunk dark, sharp edges'"></textarea>
+                </div>
+
+                <div class="m-vibes" id="mVibesRow">
+                    <button type="button" class="m-vibe" data-vibe="Kyoto zen garden cream and sage, minimal, calm">Zen</button>
+                    <button type="button" class="m-vibe" data-vibe="Neon cyberpunk dark, glass cards, sharp edges">Cyberpunk</button>
+                    <button type="button" class="m-vibe" data-vibe="Luxury black and gold hotel suite, serif font">Noir Gold</button>
+                    <button type="button" class="m-vibe" data-vibe="Pastel sakura pink soft clay, pill round corners">Sakura</button>
+                    <button type="button" class="m-vibe" data-vibe="Retro green hacker terminal, monospace, brutalist">Terminal</button>
+                </div>
+
+                <div id="mAiError" class="m-error hidden"></div>
+
+                <button id="mAiSubmitBtn" type="submit" class="m-primary-btn">Transform UI Now</button>
+            </form>
+
+            <div class="m-section-head" style="margin-top:20px;">
+                <h2>Change History</h2>
+                <span class="m-count-tag" id="mHistoryCount">0 / 5</span>
+            </div>
+            <div id="mHistoryList" class="m-history-list"></div>
+        </section>
+
+        <!-- ==================== TAB 4: ACTIVITY ==================== -->
+        <section id="tabActivity" class="m-tab-view hidden">
+            <div class="m-section-head">
+                <h2>Activity &amp; Quick Timer</h2>
+                <a href="/" class="m-pill-btn">Desktop View</a>
+            </div>
+
+            <form id="mQuickTimerForm" class="m-card m-timer-form">
+                <div class="m-timer-row">
+                    <input id="mTimerMins" type="number" min="1" max="1440" value="15" aria-label="Minutes" />
+                    <span>min → Turn All OFF</span>
+                    <button type="submit" class="m-pill-btn m-pill-primary">Start</button>
+                </div>
+            </form>
+
+            <div id="mActivityList" class="m-activity-list"></div>
+        </section>
+
+        <!-- Quick Add Device Sheet -->
+        <div id="mAddSheet" class="m-sheet-backdrop hidden">
+            <div class="m-sheet">
+                <div class="m-sheet-head">
+                    <h3>Add Smart Device</h3>
+                    <button id="mCloseSheetBtn" type="button" class="m-circle-btn">&times;</button>
+                </div>
+                <form id="mAddDeviceForm">
+                    <div class="m-field">
+                        <label for="mDevName">Device Name</label>
+                        <input id="mDevName" type="text" placeholder="e.g. Bedroom Light" required />
+                    </div>
+                    <div class="m-field">
+                        <label for="mDevRoom">Room</label>
+                        <select id="mDevRoom"></select>
+                    </div>
+                    <div class="m-field">
+                        <label for="mDevType">Device Type</label>
+                        <select id="mDevType"></select>
+                    </div>
+                    <div class="m-field">
+                        <label id="mDevValLabel" for="mDevVal">Initial Value</label>
+                        <input id="mDevVal" class="m-slider" type="range" min="0" max="100" value="50" />
+                    </div>
+                    <div id="mAddErr" class="m-error hidden"></div>
+                    <button type="submit" class="m-primary-btn">Add Device</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Bottom Tab Bar -->
+        <nav class="m-bottom-nav" aria-label="Mobile navigation">
+            <button type="button" class="m-nav-item active" data-tab="tabHome">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M4 11.5L12 4.5L20 11.5V19.5H4V11.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+                <span>Home</span>
+            </button>
+            <button type="button" class="m-nav-item" data-tab="tabScenes">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l2.2 6.2L20.5 11.5l-6.3 2.3L12 20l-2.2-6.2L3.5 11.5l6.3-2.3L12 3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+                <span>Scenes</span>
+            </button>
+            <button type="button" class="m-nav-item" data-tab="tabAi">
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.9"/><path d="M9.5 14.5l5-5M9.5 9.5h.01M14.5 14.5h.01" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+                <span>AI Studio</span>
+            </button>
+            <button type="button" class="m-nav-item" data-tab="tabActivity">
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.9"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                <span>Activity</span>
+            </button>
+        </nav>
+    </div>
+
+    <div id="mToast" class="m-toast hidden"></div>
+
+    <script src="/theme-engine.js"></script>
+    <script src="/mobile/mobile.js"></script>
+</body>
+</html>

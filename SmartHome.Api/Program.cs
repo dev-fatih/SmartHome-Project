@@ -1,11 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -19,16 +27,44 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(new[] { "application/json", "image/svg+xml" });
+});
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<RealtimeBroadcaster>();
 builder.Services.AddHostedService<AutomationWorker>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("ai-studio", cfg =>
+    {
+        cfg.PermitLimit = 20;
+        cfg.Window = TimeSpan.FromMinutes(1);
+        cfg.QueueLimit = 0;
+    });
+});
 
-string connectionString = builder.Configuration["ConnectionStrings:SmartHome"]
-    ?? DatabasePathResolver.GetConnectionString();
-
-builder.Services.AddDbContext<SmartHomeDbContext>(options =>
-    options.UseSqlite(connectionString));
+builder.Services.AddDbContext<SmartHomeDbContext>((sp, options) =>
+{
+    Microsoft.Extensions.Configuration.IConfiguration cfg = sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+    string connectionString = cfg["ConnectionStrings:SmartHome"] ?? DatabasePathResolver.GetConnectionString();
+    options.UseSqlite(connectionString);
+});
 builder.Services.AddScoped<SmartHomeService>();
+builder.Services.AddHttpClient("AiTheme", client => client.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddScoped<AiThemeService>(sp =>
+{
+    string webRoot = builder.Environment.WebRootPath
+        ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+    return new AiThemeService(
+        sp.GetRequiredService<SmartHomeDbContext>(),
+        sp.GetRequiredService<IHttpClientFactory>().CreateClient("AiTheme"),
+        Path.Combine(webRoot, "generated-bg"));
+});
 
 WebApplication app = builder.Build();
 
@@ -38,13 +74,63 @@ using (IServiceScope scope = app.Services.CreateScope())
     await DatabaseInitializer.InitializeAsync(db);
 }
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+DateTime startedAtUtc = DateTime.UtcNow;
 
+app.UseExceptionHandler();
+app.UseResponseCompression();
+app.MapOpenApi();
+
+app.UseRateLimiter();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+// Production Health Check
+app.MapGet("/health", async (SmartHomeDbContext db, CancellationToken ct) =>
+{
+    bool canConnect = await db.Database.CanConnectAsync(ct);
+    int deviceCount = canConnect ? await db.Devices.CountAsync(ct) : 0;
+    var status = new
+    {
+        status = canConnect ? "healthy" : "unhealthy",
+        uptimeSeconds = Math.Round((DateTime.UtcNow - startedAtUtc).TotalSeconds, 1),
+        deviceCount,
+        memoryMb = Math.Round(GC.GetTotalMemory(false) / (1024.0 * 1024.0), 2),
+        timestampUtc = DateTime.UtcNow
+    };
+    return canConnect ? Results.Ok(status) : Results.Json(status, statusCode: StatusCodes.Status503ServiceUnavailable);
+});
+
+// Interactive OpenAPI Documentation Playground (Scalar)
+app.MapGet("/docs", () => Results.Content(@"<!doctype html>
+<html>
+<head>
+  <title>Atelier SmartHome — API Docs</title>
+  <meta charset='utf-8' />
+  <meta name='viewport' content='width=device-width, initial-scale=1' />
+</head>
+<body>
+  <script id='api-reference' data-url='/openapi/v1.json'></script>
+  <script src='https://cdn.jsdelivr.net/npm/@scalar/api-reference'></script>
+</body>
+</html>", "text/html"));
+
+// Single-Roundtrip Bootstrap Endpoint (zero duplicate SQL queries)
+app.MapGet("/api/bootstrap", async (SmartHomeService service, AiThemeService aiTheme, CancellationToken ct) =>
+{
+    BootstrapPayload data = await service.GetBootstrapDataAsync(40, ct);
+    ThemeStateResponse theme = await aiTheme.GetStateAsync(ct);
+    return Results.Ok(new
+    {
+        rooms = data.Rooms,
+        deviceTypes = data.DeviceTypes.Select(DeviceTypeResponse.FromEntity),
+        devices = data.Devices,
+        scenes = data.Scenes.Select(SceneResponse.FromEntity),
+        energy = data.Energy,
+        activity = data.Activity,
+        automations = data.Automations,
+        theme
+    });
+});
 
 // ==================== Real-Time Endpoints (SignalR + Native SSE) ====================
 
@@ -358,6 +444,97 @@ app.MapGet("/api/export", async (SmartHomeService service, CancellationToken ct)
     return Results.File(bytes, "application/json", $"smarthome-backup-{DateTime.UtcNow:yyyyMMdd-HHmm}.json");
 });
 
+app.MapPost("/api/import", async (HomeExportSnapshot snapshot, SmartHomeService service, RealtimeBroadcaster rt, CancellationToken ct) =>
+{
+    try
+    {
+        var result = await service.ImportSnapshotAsync(snapshot, ct);
+        await rt.BroadcastStateChangedAsync("backup_imported", null, ct);
+        return Results.Ok(new
+        {
+            roomsAdded = result.RoomsAdded,
+            typesAdded = result.TypesAdded,
+            devicesAdded = result.DevicesAdded
+        });
+    }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+// ==================== AI UI Studio & Theme History (Last 5) ====================
+
+RouteGroupBuilder themeApi = app.MapGroup("/api/theme");
+
+themeApi.MapGet("/", async (AiThemeService aiTheme, CancellationToken ct) =>
+    Results.Ok(await aiTheme.GetStateAsync(ct)));
+
+themeApi.MapPost("/ai", async (AiThemePromptRequest request, AiThemeService aiTheme, RealtimeBroadcaster rt, CancellationToken ct) =>
+{
+    try
+    {
+        ThemeStateResponse state = await aiTheme.GenerateAndApplyAsync(
+            request.Prompt,
+            request.Provider,
+            request.ApiKey,
+            ct,
+            request.ImageMode);
+        await rt.BroadcastStateChangedAsync("theme_changed", state.ActiveTheme.Name, ct);
+        return Results.Ok(state);
+    }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+    catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
+    catch (TaskCanceledException) { return Results.StatusCode(StatusCodes.Status504GatewayTimeout); }
+    catch (HttpRequestException ex) { return Results.BadRequest(new { error = $"AI network error: {ex.Message}" }); }
+}).RequireRateLimiting("ai-studio");
+
+themeApi.MapPost("/background", async (SetBackgroundRequest request, AiThemeService aiTheme, RealtimeBroadcaster rt, CancellationToken ct) =>
+{
+    try
+    {
+        ThemeStateResponse state = await aiTheme.SetActiveBackgroundAsync(request.ImageUrl, ct);
+        await rt.BroadcastStateChangedAsync("theme_changed", state.ActiveTheme.Name, ct);
+        return Results.Ok(state);
+    }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+
+themeApi.MapPost("/restore/{id:int}", async (int id, AiThemeService aiTheme, RealtimeBroadcaster rt, CancellationToken ct) =>
+{
+    ThemeStateResponse? state = await aiTheme.RestoreHistoryAsync(id, ct);
+    if (state is null) return Results.NotFound(new { error = $"Theme history #{id} was not found." });
+    await rt.BroadcastStateChangedAsync("theme_changed", state.ActiveTheme.Name, ct);
+    return Results.Ok(state);
+});
+
+themeApi.MapPost("/reset", async (AiThemeService aiTheme, RealtimeBroadcaster rt, CancellationToken ct) =>
+{
+    ThemeStateResponse state = await aiTheme.ResetToDefaultAsync(ct);
+    await rt.BroadcastStateChangedAsync("theme_changed", state.ActiveTheme.Name, ct);
+    return Results.Ok(state);
+});
+
+app.MapGet("/api/network-info", (HttpContext ctx) =>
+{
+    int port = ctx.Request.Host.Port ?? 5000;
+    string scheme = ctx.Request.Scheme;
+
+    List<string> lanIps = NetworkInterface.GetAllNetworkInterfaces()
+        .Where(ni => ni.OperationalStatus == OperationalStatus.Up
+                     && ni.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+        .SelectMany(ni => ni.GetIPProperties().UnicastAddresses)
+        .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))
+        .Select(a => a.Address.ToString())
+        .Distinct()
+        .ToList();
+
+    string primaryLan = lanIps.FirstOrDefault() ?? "localhost";
+    return Results.Ok(new
+    {
+        localMobileUrl = $"{scheme}://localhost:{port}/mobile/",
+        lanMobileUrl = $"{scheme}://{primaryLan}:{port}/mobile/",
+        lanIps
+    });
+});
+
 app.Lifetime.ApplicationStarted.Register(() =>
 {
     if (Environment.GetEnvironmentVariable("SMARTHOME_NO_BROWSER") == "1")
@@ -366,6 +543,7 @@ app.Lifetime.ApplicationStarted.Register(() =>
     }
 
     string url = app.Urls.FirstOrDefault() ?? "http://localhost:5000";
+    url = url.Replace("://0.0.0.0", "://localhost").Replace("://*", "://localhost").Replace("://+", "://localhost");
     try
     {
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
@@ -377,3 +555,5 @@ app.Lifetime.ApplicationStarted.Register(() =>
 });
 
 app.Run();
+
+public partial class Program { }

@@ -29,7 +29,7 @@
                     </svg>
                 </div>
                 <div class="brand-copy">
-                    <h1>Atelier Home</h1>
+                    <h1 data-brand-title>Atelier Home</h1>
                     <div class="hub-status">
                         <span class="live-dot" id="apiStatusDot"></span>
                         <span id="apiStatusText">Connecting…</span>
@@ -56,6 +56,29 @@
                     </svg>
                 </button>
 
+                <button id="voiceCmdBtn" class="btn btn-icon-pill" type="button" title="Voice Control (Turkish / English)" aria-label="Voice control">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
+                        <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" stroke="currentColor" stroke-width="1.7"/>
+                        <path d="M4.8 9.5a5.2 5.2 0 0010.4 0M10 14.8V17.5M7.5 17.5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                    </svg>
+                </button>
+
+                <button id="openAiStudioBtn" class="btn btn-ai" type="button" title="Customize UI with AI (I)">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
+                        <path d="M10 2.5l1.6 4.4L16 8.5l-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6L10 2.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                        <path d="M15.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" fill="currentColor"/>
+                    </svg>
+                    <span>AI Studio</span>
+                </button>
+
+                <button id="openMobileModalBtn" class="btn btn-surface" type="button" title="Open Mobile App">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
+                        <rect x="5.5" y="2.5" width="9" height="15" rx="2" stroke="currentColor" stroke-width="1.7"/>
+                        <circle cx="10" cy="14.5" r="0.9" fill="currentColor"/>
+                    </svg>
+                    <span>Mobile</span>
+                </button>
+
                 <button id="openDrawerBtn" class="btn btn-surface" type="button" title="Activity & Automations (A)">
                     <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
                         <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.7"/>
@@ -68,6 +91,19 @@
                 <a href="/api/export" class="btn btn-icon-pill" title="Export JSON Backup" aria-label="Export backup" download>
                     <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
                         <path d="M10 3.5v9m0 0l-3.2-3.2M10 12.5l3.2-3.2M4 15.5h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </a>
+
+                <button id="importBackupBtn" class="btn btn-icon-pill" type="button" title="Import JSON Backup" aria-label="Import backup">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
+                        <path d="M10 12.5v-9m0 0L6.8 6.7M10 3.5l3.2 3.2M4 15.5h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <input id="importBackupInput" type="file" accept=".json,application/json" class="hidden" />
+
+                <a href="/docs" target="_blank" class="btn btn-icon-pill" title="Interactive API Docs (/docs)" aria-label="API Docs">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
+                        <path d="M7 6L3.5 10 7 14M13 6l3.5 4L13 14M11 4.5l-2 11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                 </a>
 
@@ -97,9 +133,11 @@
             </div>
         </header>
 
+        <!-- Dynamic Reorderable Flow Container -->
+        <div class="layout-flow">
         <!-- Hero Overview Strip: Activity Ring + Live Energy Sparkline + KPIs -->
-        <section class="hero-strip" aria-label="Home telemetry">
-            <div class="hero-pulse-card">
+        <section class="hero-strip" data-section="hero" aria-label="Home telemetry">
+            <div class="hero-pulse-card" data-hero-item="activity">
                 <div class="ring-container">
                     <svg viewBox="0 0 88 88" class="activity-ring">
                         <circle class="ring-track" cx="44" cy="44" r="36" fill="none" stroke-width="6"/>
@@ -116,7 +154,7 @@
                 </div>
             </div>
 
-            <div class="energy-card">
+            <div class="energy-card" data-hero-item="energy">
                 <div class="energy-top">
                     <div>
                         <span class="eyebrow">Live Energy Draw</span>
@@ -139,20 +177,20 @@
                 </svg>
             </div>
 
-            <div class="kpi-cluster">
-                <div class="kpi-tile">
+            <div class="kpi-cluster" data-hero-item="kpis">
+                <div class="kpi-tile kpi-devices" data-kpi-item="devices">
                     <span class="kpi-label">Devices</span>
                     <span class="kpi-value" id="statTotal">0</span>
                 </div>
-                <div class="kpi-tile">
+                <div class="kpi-tile kpi-active" data-kpi-item="active">
                     <span class="kpi-label">Active</span>
                     <span class="kpi-value kpi-sage" id="statActive">0</span>
                 </div>
-                <div class="kpi-tile">
+                <div class="kpi-tile kpi-rooms" data-kpi-item="rooms">
                     <span class="kpi-label">Rooms</span>
                     <span class="kpi-value" id="statRooms">0</span>
                 </div>
-                <div class="kpi-tile">
+                <div class="kpi-tile kpi-clock" data-kpi-item="clock">
                     <span class="kpi-label">Clock</span>
                     <span class="kpi-value" id="statClock">--:--</span>
                 </div>
@@ -160,7 +198,7 @@
         </section>
 
         <!-- One-Click Scenes Strip -->
-        <section class="scenes-section" aria-label="Quick scenes">
+        <section class="scenes-section" data-section="scenes" aria-label="Quick scenes">
             <div class="section-head">
                 <span class="section-title">Quick Scenes</span>
                 <button id="openSaveSceneBtn" class="link-btn" type="button">+ Save Current State as Scene</button>
@@ -171,7 +209,7 @@
         </section>
 
         <!-- Room Selector + Type Filter Ribbon -->
-        <section class="filters-stack" aria-label="Filters">
+        <section class="filters-stack" data-section="filters" aria-label="Filters">
             <div class="room-bar-wrap">
                 <nav class="room-bar" id="roomBar" aria-label="Filter by room"></nav>
                 <div id="roomQuickActions" class="room-quick-actions hidden">
@@ -183,7 +221,13 @@
         </section>
 
         <!-- Devices Grid -->
-        <main>
+        <main data-section="devices">
+            <div class="above-grid-add-bar" id="aboveGridAddBar">
+                <button id="aboveGridAddBtn" class="btn btn-primary" type="button">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    <span>Add New Smart Device</span>
+                </button>
+            </div>
             <div id="devicesGrid" class="devices-grid" aria-live="polite"></div>
 
             <div id="emptyState" class="empty-state hidden">
@@ -202,7 +246,14 @@
                 </div>
             </div>
         </main>
+        </div>
     </div>
+
+    <!-- Floating Add Device FAB (shown when AI moves Add Device to floating-right / floating-left) -->
+    <button id="floatingAddDeviceBtn" class="floating-add-fab" type="button" title="Add Device">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <span>Add Device</span>
+    </button>
 
     <!-- ==================== Slide-Over Drawer: Activity & Automations ==================== -->
     <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true">
@@ -466,9 +517,125 @@
         </div>
     </div>
 
+    <!-- ==================== Slide-Over Drawer: AI UI Studio ==================== -->
+    <div id="aiStudioBackdrop" class="drawer-backdrop hidden" aria-hidden="true">
+        <aside class="side-drawer ai-drawer" role="dialog" aria-label="AI UI Studio">
+            <div class="drawer-header">
+                <div>
+                    <h2 class="drawer-title">AI UI Studio</h2>
+                    <p class="drawer-subtitle">Redesign the look safely — core features stay untouched.</p>
+                </div>
+                <button id="closeAiStudioBtn" class="icon-btn" type="button" aria-label="Close AI Studio">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+
+            <div class="drawer-pane">
+                <form id="aiThemeForm" class="ai-studio-form" novalidate>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="aiProviderSelect">AI Provider</label>
+                            <select id="aiProviderSelect">
+                                <option value="builtin">Built-in Smart Engine (Free)</option>
+                                <option value="gemini">Google Gemini (BYOK)</option>
+                                <option value="openai">OpenAI GPT-4o-mini (BYOK)</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="aiKeyGroup">
+                            <label for="aiApiKeyInput">API Key (Local Only)</label>
+                            <input id="aiApiKeyInput" type="password" placeholder="Paste your API key" autocomplete="off" />
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="aiImageModeSelect">Background Image Strategy</label>
+                        <select id="aiImageModeSelect">
+                            <option value="auto">Smart Hybrid (AI Gen + DB Cache + Auto Stock Fallback)</option>
+                            <option value="ai">Always Try AI Generation First (Gemini Image)</option>
+                            <option value="stock">Fast Stock Database Only (0 Image Tokens)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="aiPromptInput">Describe Your Dream Interface</label>
+                        <textarea id="aiPromptInput" rows="3" placeholder="e.g. 'Modern havuzlu villa arka plan, glass kartlar' or 'Neon cyberpunk şehir fotoğrafı, sharp edges'"></textarea>
+                    </div>
+
+                    <div class="quick-vibe-chips" id="quickVibeChips">
+                        <button type="button" class="vibe-chip" data-vibe="Kyoto zen garden cream and sage, minimal, calm animations">Zen Garden</button>
+                        <button type="button" class="vibe-chip" data-vibe="Neon cyberpunk dark, glass cards, sharp edges, sidebar, sağ altta yüzen add device">Cyberpunk Sidebar</button>
+                        <button type="button" class="vibe-chip" data-vibe="Luxury black and gold hotel suite, serif font, dock alt menü, cihazlar en üstte">Noir Gold Dock</button>
+                        <button type="button" class="vibe-chip" data-vibe="Retro green hacker terminal, monospace, brutalist, liste görünümü, enerjiyi gizle">Terminal List</button>
+                        <button type="button" class="vibe-chip" data-vibe="Pastel sakura pink soft clay, pill corners, sol altta yüzen add device">Sakura FAB</button>
+                        <button type="button" class="vibe-chip" data-vibe="Sol menü, cihazlar en üstte, 2 sütun, add device cihazların üstü">Custom Layout</button>
+                    </div>
+
+                    <div id="aiThemeError" class="form-error hidden"></div>
+                    <div id="aiPerfMeta" class="ai-perf-meta hidden"></div>
+                    <div id="aiPhotoPickerWrap" class="ai-photo-picker hidden">
+                        <span class="ai-picker-label">Pick Alternate Backdrop (Instant Swap)</span>
+                        <div id="aiPhotoPickerGrid" class="ai-photo-picker-grid"></div>
+                    </div>
+
+                    <div class="ai-action-row">
+                        <button id="aiApplyBtn" type="submit" class="btn btn-primary" style="flex:1;">
+                            <span>Transform UI</span>
+                        </button>
+                        <button id="aiCancelReqBtn" type="button" class="btn btn-surface hidden">
+                            Cancel
+                        </button>
+                        <button id="aiResetBtn" type="button" class="btn btn-surface" title="Reset to default Atelier theme">
+                            Reset Default
+                        </button>
+                    </div>
+                </form>
+
+                <div class="drawer-subbar" style="margin-top: 22px;">
+                    <span>Change History (Last 5)</span>
+                    <span id="aiHistoryCount">0 / 5</span>
+                </div>
+                <div id="aiHistoryList" class="ai-history-list"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- ==================== Modal 5: Mobile App Connect ==================== -->
+    <div id="mobileModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mobileModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="mobileModalTitle">Mobile App (Installable PWA)</h2>
+                    <p class="modal-subtitle">Control your home &amp; customize the UI from your phone on the same Wi-Fi.</p>
+                </div>
+                <button id="closeMobileModalBtn" class="icon-btn" type="button" aria-label="Close">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+
+            <div class="mobile-connect-box">
+                <div class="mobile-qr-wrap">
+                    <img id="mobileQrImg" alt="QR Code for Mobile App" class="mobile-qr-img" />
+                </div>
+                <div class="mobile-url-card">
+                    <span class="eyebrow">Scan QR or Open on Phone (Same Wi-Fi)</span>
+                    <div class="url-copy-row">
+                        <code id="lanMobileUrl">http://localhost:5000/mobile/</code>
+                        <button id="copyMobileUrlBtn" type="button" class="mini-pill mini-pill-sage">Copy</button>
+                    </div>
+                    <p class="mobile-tip">Open this URL on iPhone Safari (<strong>Share → Add to Home Screen</strong>) or Android Chrome (<strong>Install App</strong>). Both Desktop and Mobile sync in real time!</p>
+                </div>
+                <div class="modal-footer" style="margin-top:16px;">
+                    <button id="cancelMobileModalBtn" class="btn btn-surface" type="button">Close</button>
+                    <a href="/mobile/" target="_blank" class="btn btn-primary">Open Mobile App View</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Stack -->
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+    <script src="theme-engine.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

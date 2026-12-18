@@ -77,6 +77,8 @@ namespace SmartHome.Core.Services
 
     public sealed class EnergySummary
     {
+        private const double UsdPerKwh = 0.16;
+
         public int TotalLiveWatts { get; set; }
         public double KilowattsNow { get; set; }
         public double EstimatedHourlyCostUsd { get; set; }
@@ -84,6 +86,64 @@ namespace SmartHome.Core.Services
         public int ActiveDeviceCount { get; set; }
         public int TotalDeviceCount { get; set; }
         public List<RoomEnergyBreakdown> ByRoom { get; set; } = new List<RoomEnergyBreakdown>();
+
+        public static EnergySummary FromDeviceViews(IReadOnlyList<DeviceView> views)
+        {
+            int totalWatts = 0;
+            int activeCount = 0;
+            var roomMap = new Dictionary<string, RoomEnergyBreakdown>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (DeviceView v in views)
+            {
+                totalWatts += v.LiveWatts;
+                if (v.IsOn) activeCount++;
+
+                string key = $"{v.RoomId?.ToString() ?? "none"}:{v.RoomName}";
+                if (!roomMap.TryGetValue(key, out RoomEnergyBreakdown? b))
+                {
+                    b = new RoomEnergyBreakdown
+                    {
+                        RoomId = v.RoomId,
+                        RoomName = v.RoomName
+                    };
+                    roomMap[key] = b;
+                }
+
+                b.TotalDevices++;
+                if (v.IsOn) b.ActiveDevices++;
+                b.LiveWatts += v.LiveWatts;
+            }
+
+            double kw = totalWatts / 1000.0;
+            var byRoom = new List<RoomEnergyBreakdown>(roomMap.Values);
+            byRoom.Sort((a, b) =>
+            {
+                int cmp = b.LiveWatts.CompareTo(a.LiveWatts);
+                return cmp != 0 ? cmp : string.Compare(a.RoomName, b.RoomName, StringComparison.OrdinalIgnoreCase);
+            });
+
+            return new EnergySummary
+            {
+                TotalLiveWatts = totalWatts,
+                KilowattsNow = Math.Round(kw, 3),
+                EstimatedHourlyCostUsd = Math.Round(kw * UsdPerKwh, 4),
+                EstimatedDailyKwh = Math.Round(kw * 8.0, 2),
+                ActiveDeviceCount = activeCount,
+                TotalDeviceCount = views.Count,
+                ByRoom = byRoom
+            };
+        }
+    }
+
+    public sealed class BootstrapPayload
+    {
+        public IReadOnlyList<RoomEntity> Rooms { get; set; } = Array.Empty<RoomEntity>();
+        public IReadOnlyList<DeviceTypeEntity> DeviceTypes { get; set; } = Array.Empty<DeviceTypeEntity>();
+        public IReadOnlyList<DeviceView> Devices { get; set; } = Array.Empty<DeviceView>();
+        public IReadOnlyList<SceneEntity> Scenes { get; set; } = Array.Empty<SceneEntity>();
+        public EnergySummary Energy { get; set; } = new EnergySummary();
+        public IReadOnlyList<ActivityLogEntity> Activity { get; set; } = Array.Empty<ActivityLogEntity>();
+        public IReadOnlyList<AutomationEntity> Automations { get; set; } = Array.Empty<AutomationEntity>();
     }
 
     public sealed class SceneExecutionResult

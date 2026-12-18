@@ -13,7 +13,7 @@ namespace SmartHome.Core.Services
 {
     public sealed class SmartHomeService
     {
-        private const double UsdPerKwh = 0.16;
+        private const int MaxActivityLogRows = 500;
         private static readonly Regex HexColorRegex = new Regex("^#[0-9A-Fa-f]{6}$", RegexOptions.Compiled);
         private static readonly Regex TimeOfDayRegex = new Regex("^([01]\\d|2[0-3]):[0-5]\\d$", RegexOptions.Compiled);
 
@@ -705,37 +705,54 @@ namespace SmartHome.Core.Services
             return true;
         }
 
-        // ==================== Energy Telemetry ====================
+        // ==================== Energy Telemetry & Fast Bootstrap ====================
 
         public async Task<EnergySummary> GetEnergySummaryAsync(CancellationToken ct = default)
         {
             IReadOnlyList<DeviceView> views = await GetAllDeviceViewsAsync(ct);
-            int totalWatts = views.Sum(v => v.LiveWatts);
-            double kw = totalWatts / 1000.0;
+            return EnergySummary.FromDeviceViews(views);
+        }
 
-            List<RoomEnergyBreakdown> byRoom = views
-                .GroupBy(v => new { v.RoomId, v.RoomName })
-                .Select(g => new RoomEnergyBreakdown
-                {
-                    RoomId = g.Key.RoomId,
-                    RoomName = g.Key.RoomName,
-                    ActiveDevices = g.Count(x => x.IsOn),
-                    TotalDevices = g.Count(),
-                    LiveWatts = g.Sum(x => x.LiveWatts)
-                })
-                .OrderByDescending(r => r.LiveWatts)
-                .ThenBy(r => r.RoomName)
-                .ToList();
+        public async Task<BootstrapPayload> GetBootstrapDataAsync(int activityTake = 40, CancellationToken ct = default)
+        {
+            IReadOnlyList<RoomEntity> rooms = await GetAllRoomsAsync(ct);
+            IReadOnlyList<DeviceTypeEntity> types = await GetAllDeviceTypesAsync(ct);
+            var typeMap = types.ToDictionary(t => t.TypeName, StringComparer.OrdinalIgnoreCase);
+            var roomMap = rooms.ToDictionary(r => r.Id);
 
-            return new EnergySummary
+            // Single clean query for devices without redundant JOIN or re-fetching DeviceTypes
+            List<DeviceEntity> rawDevices = await _db.Devices
+                .AsNoTracking()
+                .OrderBy(d => d.Name)
+                .ToListAsync(ct);
+
+            var deviceViews = new List<DeviceView>(rawDevices.Count);
+            foreach (DeviceEntity entity in rawDevices)
             {
-                TotalLiveWatts = totalWatts,
-                KilowattsNow = Math.Round(kw, 3),
-                EstimatedHourlyCostUsd = Math.Round(kw * UsdPerKwh, 4),
-                EstimatedDailyKwh = Math.Round(kw * 8.0, 2),
-                ActiveDeviceCount = views.Count(v => v.IsOn),
-                TotalDeviceCount = views.Count,
-                ByRoom = byRoom
+                typeMap.TryGetValue(entity.DeviceType, out DeviceTypeEntity? typeDef);
+                if (entity.RoomId.HasValue && roomMap.TryGetValue(entity.RoomId.Value, out RoomEntity? room))
+                {
+                    entity.Room = room;
+                }
+                IDevice domain = entity.ToDomain(typeDef);
+                deviceViews.Add(DeviceView.From(domain, entity, typeDef?.PowerWatts ?? 50));
+            }
+
+            // Compute EnergySummary in memory (0 extra SQL queries!)
+            EnergySummary energy = EnergySummary.FromDeviceViews(deviceViews);
+            IReadOnlyList<SceneEntity> scenes = await GetAllScenesAsync(ct);
+            IReadOnlyList<ActivityLogEntity> activity = await GetRecentActivityAsync(activityTake, ct);
+            IReadOnlyList<AutomationEntity> automations = await GetAllAutomationsAsync(ct);
+
+            return new BootstrapPayload
+            {
+                Rooms = rooms,
+                DeviceTypes = types,
+                Devices = deviceViews,
+                Scenes = scenes,
+                Energy = energy,
+                Activity = activity,
+                Automations = automations
             };
         }
 
@@ -955,6 +972,79 @@ namespace SmartHome.Core.Services
             };
         }
 
+        public async Task<(int RoomsAdded, int TypesAdded, int DevicesAdded)> ImportSnapshotAsync(
+            HomeExportSnapshot snapshot,
+            CancellationToken ct = default)
+        {
+            if (snapshot == null)
+            {
+                throw new ArgumentException("Backup snapshot cannot be empty.", nameof(snapshot));
+            }
+
+            int roomsAdded = 0;
+            int typesAdded = 0;
+            int devicesAdded = 0;
+
+            if (snapshot.Rooms != null)
+            {
+                foreach (RoomEntity r in snapshot.Rooms)
+                {
+                    if (string.IsNullOrWhiteSpace(r.Name)) continue;
+                    bool exists = await _db.Rooms.AnyAsync(x => x.Name == r.Name.Trim(), ct);
+                    if (!exists)
+                    {
+                        await AddRoomAsync(r.Name, r.Icon, ct);
+                        roomsAdded++;
+                    }
+                }
+            }
+
+            if (snapshot.DeviceTypes != null)
+            {
+                foreach (DeviceTypeEntity t in snapshot.DeviceTypes.Where(x => !x.IsBuiltIn))
+                {
+                    if (string.IsNullOrWhiteSpace(t.TypeName)) continue;
+                    bool exists = await _db.DeviceTypes.AnyAsync(x => x.TypeName == t.TypeName.Trim(), ct);
+                    if (!exists)
+                    {
+                        await AddDeviceTypeAsync(t.TypeName, t.SettingName, t.MinValue, t.MaxValue, t.Unit, t.Icon, t.AccentColor, t.PowerWatts, ct);
+                        typesAdded++;
+                    }
+                }
+            }
+
+            var roomLookup = (await GetAllRoomsAsync(ct))
+                .ToDictionary(r => r.Name, r => r.Id, StringComparer.OrdinalIgnoreCase);
+
+            if (snapshot.Devices != null)
+            {
+                foreach (DeviceView d in snapshot.Devices)
+                {
+                    if (string.IsNullOrWhiteSpace(d.Name)) continue;
+                    bool exists = await _db.Devices.AnyAsync(x => x.Name == d.Name.Trim(), ct);
+                    if (!exists)
+                    {
+                        int? targetRoomId = !string.IsNullOrWhiteSpace(d.RoomName) && roomLookup.TryGetValue(d.RoomName, out int rid)
+                            ? rid
+                            : (int?)null;
+
+                        await AddDeviceAsync(d.Name, d.DeviceType, d.SettingValue, targetRoomId, ct);
+                        if (d.IsOn)
+                        {
+                            await SetPowerAsync(d.Name, true, ct);
+                        }
+                        devicesAdded++;
+                    }
+                }
+            }
+
+            await LogAsync("System", "Imported", "Backup",
+                $"Imported {roomsAdded} room(s), {typesAdded} custom type(s), {devicesAdded} device(s)", ct);
+            await _db.SaveChangesAsync(ct);
+
+            return (roomsAdded, typesAdded, devicesAdded);
+        }
+
         // ==================== Helpers ====================
 
         private async Task<Dictionary<string, DeviceTypeEntity>> GetTypeMapAsync(CancellationToken ct)
@@ -974,6 +1064,25 @@ namespace SmartHome.Core.Services
             return await _db.Devices
                 .Include(d => d.Room)
                 .FirstOrDefaultAsync(d => d.Name == normalized, ct);
+        }
+
+        public async Task<int> PruneOldActivityLogsAsync(CancellationToken ct = default)
+        {
+            int count = await _db.ActivityLogs.CountAsync(ct);
+            if (count <= MaxActivityLogRows)
+            {
+                return 0;
+            }
+
+            List<ActivityLogEntity> stale = await _db.ActivityLogs
+                .OrderByDescending(l => l.TimestampUtc)
+                .ThenByDescending(l => l.Id)
+                .Skip(MaxActivityLogRows)
+                .ToListAsync(ct);
+
+            _db.ActivityLogs.RemoveRange(stale);
+            await _db.SaveChangesAsync(ct);
+            return stale.Count;
         }
 
         private Task LogAsync(string category, string action, string targetName, string details, CancellationToken ct)

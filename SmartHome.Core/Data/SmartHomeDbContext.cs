@@ -18,6 +18,7 @@ namespace SmartHome.Core.Data
         public DbSet<SceneActionEntity> SceneActions => Set<SceneActionEntity>();
         public DbSet<ActivityLogEntity> ActivityLogs => Set<ActivityLogEntity>();
         public DbSet<AutomationEntity> Automations => Set<AutomationEntity>();
+        public DbSet<UiThemeHistoryEntity> ThemeHistory => Set<UiThemeHistoryEntity>();
 
         public SmartHomeDbContext(DbContextOptions<SmartHomeDbContext> options)
             : base(options)
@@ -126,6 +127,17 @@ namespace SmartHome.Core.Data
                 entity.Property(a => a.ActionType).IsRequired().HasMaxLength(24);
                 entity.Property(a => a.TargetName).IsRequired().HasMaxLength(100);
             });
+
+            modelBuilder.Entity<UiThemeHistoryEntity>(entity =>
+            {
+                entity.ToTable("UiThemeHistory");
+                entity.HasKey(h => h.Id);
+                entity.Property(h => h.ThemeName).IsRequired().HasMaxLength(80);
+                entity.Property(h => h.Prompt).HasMaxLength(500);
+                entity.Property(h => h.Provider).IsRequired().HasMaxLength(32);
+                entity.Property(h => h.ConfigJson).IsRequired();
+                entity.HasIndex(h => h.CreatedAtUtc);
+            });
         }
     }
 
@@ -152,6 +164,9 @@ namespace SmartHome.Core.Data
         public static async Task InitializeAsync(SmartHomeDbContext db, CancellationToken ct = default)
         {
             await db.Database.EnsureCreatedAsync(ct);
+
+            // Enable WAL mode & busy timeout for safe concurrent access (API + Console + AutomationWorker)
+            await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;", ct);
 
             // Idempotent schema upgrades for pre-existing smarthome.db files.
             await db.Database.ExecuteSqlRawAsync(@"
@@ -221,6 +236,17 @@ namespace SmartHome.Core.Data
                     LastTriggeredUtc TEXT NULL,
                     CreatedAtUtc TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS UiThemeHistory (
+                    Id INTEGER NOT NULL CONSTRAINT PK_UiThemeHistory PRIMARY KEY AUTOINCREMENT,
+                    ThemeName TEXT NOT NULL,
+                    Prompt TEXT NOT NULL DEFAULT '',
+                    Provider TEXT NOT NULL DEFAULT 'builtin',
+                    ConfigJson TEXT NOT NULL,
+                    IsActive INTEGER NOT NULL DEFAULT 0,
+                    CreatedAtUtc TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS IX_UiThemeHistory_CreatedAtUtc ON UiThemeHistory (CreatedAtUtc);
             ", ct);
 
             await EnsureColumnExistsAsync(db, "Devices", "RoomId", "INTEGER NULL", ct);

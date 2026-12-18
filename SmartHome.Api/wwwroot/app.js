@@ -7,6 +7,7 @@
         energy: null,
         activity: [],
         automations: [],
+        themeState: null,
         wattHistory: [],
         activeRoomId: 'ALL',
         activeTypeFilter: 'ALL',
@@ -16,7 +17,10 @@
         selectedNewTypeColor: '#D95338',
         sliderTimers: new Map(),
         eventSource: null,
-        syncRefreshTimer: null
+        syncRefreshTimer: null,
+        inFlightLoad: null,
+        aiAbortController: null,
+        tiltRafId: null
     };
 
     const CURATED_SWATCHES = [
@@ -156,6 +160,30 @@
     const roomNameInput = $('roomNameInput');
     const roomFormError = $('roomFormError');
 
+    // AI Studio Drawer
+    const aiStudioBackdrop = $('aiStudioBackdrop');
+    const openAiStudioBtn = $('openAiStudioBtn');
+    const closeAiStudioBtn = $('closeAiStudioBtn');
+    const aiThemeForm = $('aiThemeForm');
+    const aiProviderSelect = $('aiProviderSelect');
+    const aiKeyGroup = $('aiKeyGroup');
+    const aiApiKeyInput = $('aiApiKeyInput');
+    const aiPromptInput = $('aiPromptInput');
+    const quickVibeChips = $('quickVibeChips');
+    const aiThemeError = $('aiThemeError');
+    const aiApplyBtn = $('aiApplyBtn');
+    const aiResetBtn = $('aiResetBtn');
+    const aiHistoryCount = $('aiHistoryCount');
+    const aiHistoryList = $('aiHistoryList');
+
+    // Mobile Modal
+    const mobileModalBackdrop = $('mobileModalBackdrop');
+    const openMobileModalBtn = $('openMobileModalBtn');
+    const closeMobileModalBtn = $('closeMobileModalBtn');
+    const cancelMobileModalBtn = $('cancelMobileModalBtn');
+    const lanMobileUrl = $('lanMobileUrl');
+    const copyMobileUrlBtn = $('copyMobileUrlBtn');
+
     const toastContainer = $('toastContainer');
 
     // ==================== API Helper ====================
@@ -181,49 +209,58 @@
     }
 
     async function loadAllState(inPlaceDevicesOnly = false) {
-        try {
-            const [rooms, types, devices, scenes, energy, activity, automations] = await Promise.all([
-                apiRequest('/api/rooms'),
-                apiRequest('/api/device-types'),
-                apiRequest('/api/devices'),
-                apiRequest('/api/scenes'),
-                apiRequest('/api/energy'),
-                apiRequest('/api/activity?take=40'),
-                apiRequest('/api/automations')
-            ]);
-
-            const deviceCountChanged = devices.length !== state.devices.length;
-            state.rooms = rooms;
-            state.deviceTypes = types;
-            state.devices = devices;
-            state.scenes = scenes;
-            state.energy = energy;
-            state.activity = activity;
-            state.automations = automations;
-
-            if (!state.selectedTypeForAdd || !types.some(t => t.typeName === state.selectedTypeForAdd.typeName)) {
-                state.selectedTypeForAdd = types[0] || null;
-            }
-
-            pushWattSample(energy.totalLiveWatts);
-            renderStats();
-            renderEnergy();
-            renderScenes();
-            renderRooms();
-            renderTypeFilters();
-            renderActivity();
-            renderAutomations();
-            syncAutomationTargetOptions();
-
-            if (inPlaceDevicesOnly && !deviceCountChanged && state.searchQuery === '') {
-                state.devices.forEach(d => refreshCardInPlace(d));
-            } else {
-                renderDevices();
-            }
-        } catch (err) {
-            setOnlineStatus(false, 'API Disconnected');
-            showToast(`Could not load SmartHome data: ${err.message}`, 'error');
+        if (state.inFlightLoad) {
+            return state.inFlightLoad;
         }
+
+        state.inFlightLoad = (async () => {
+            try {
+                const boot = await apiRequest('/api/bootstrap');
+                const { rooms, deviceTypes: types, devices, scenes, energy, activity, automations, theme: themeState } = boot;
+
+                const deviceCountChanged = devices.length !== state.devices.length;
+                state.rooms = rooms;
+                state.deviceTypes = types;
+                state.devices = devices;
+                state.scenes = scenes;
+                state.energy = energy;
+                state.activity = activity;
+                state.automations = automations;
+                state.themeState = themeState;
+
+                if (window.AtelierTheme) {
+                    window.AtelierTheme.apply(themeState.activeTheme, themeState.isDefault);
+                }
+                renderThemeHistory();
+
+                if (!state.selectedTypeForAdd || !types.some(t => t.typeName === state.selectedTypeForAdd.typeName)) {
+                    state.selectedTypeForAdd = types[0] || null;
+                }
+
+                pushWattSample(energy.totalLiveWatts);
+                renderStats();
+                renderEnergy();
+                renderScenes();
+                renderRooms();
+                renderTypeFilters();
+                renderActivity();
+                renderAutomations();
+                syncAutomationTargetOptions();
+
+                if (inPlaceDevicesOnly && !deviceCountChanged && state.searchQuery === '') {
+                    state.devices.forEach(d => refreshCardInPlace(d));
+                } else {
+                    renderDevices();
+                }
+            } catch (err) {
+                setOnlineStatus(false, 'API Disconnected');
+                showToast(`Could not load SmartHome data: ${err.message}`, 'error');
+            } finally {
+                state.inFlightLoad = null;
+            }
+        })();
+
+        return state.inFlightLoad;
     }
 
     function connectRealtimeStream() {
@@ -239,7 +276,7 @@
             const msg = JSON.parse(ev.data || '{}');
             clearTimeout(state.syncRefreshTimer);
             state.syncRefreshTimer = setTimeout(() => {
-                const softReasons = new Set(['device_toggled', 'device_power', 'device_setting', 'scene_executed', 'room_power', 'all_power']);
+                const softReasons = new Set(['device_toggled', 'device_power', 'device_setting', 'scene_executed', 'room_power', 'all_power', 'theme_changed']);
                 loadAllState(softReasons.has(msg.reason));
                 if (msg.reason === 'automation_triggered') {
                     showToast('Scheduled automation triggered!', 'info');
@@ -262,10 +299,49 @@
     }
 
     function toggleTheme() {
+        if (document.documentElement.dataset.aiActive === '1') {
+            showToast('Custom AI theme active — use AI Studio to change or reset.', 'info');
+            openModal(aiStudioBackdrop, aiPromptInput);
+            return;
+        }
         const next = (document.documentElement.getAttribute('data-theme') || 'day') === 'day' ? 'evening' : 'day';
         document.documentElement.setAttribute('data-theme', next);
         localStorage.setItem('atelier-theme', next);
         showToast(next === 'evening' ? 'Cozy Evening ambiance' : 'Warm Day ambiance', 'info');
+    }
+
+    function renderThemeHistory() {
+        const history = state.themeState?.history || [];
+        aiHistoryCount.textContent = `${history.length} / 5`;
+
+        if (history.length === 0) {
+            aiHistoryList.innerHTML = '<p style="font-size:0.82rem;color:var(--ink-secondary);text-align:center;padding:18px 0;">No custom AI themes yet. Try a prompt above!</p>';
+            return;
+        }
+
+        aiHistoryList.innerHTML = history.map(item => {
+            const c = item.config || {};
+            const dt = new Date(item.createdAtUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            return `
+                <div class="history-card ${item.isActive ? 'active' : ''}">
+                    <div class="history-top">
+                        <strong>${escapeHtml(item.themeName)}</strong>
+                        <div class="history-swatches">
+                            <span class="history-swatch" style="background:${escapeHtml(c.bgCanvas || '#fff')}" title="Canvas"></span>
+                            <span class="history-swatch" style="background:${escapeHtml(c.bgCard || '#fff')}" title="Card"></span>
+                            <span class="history-swatch" style="background:${escapeHtml(c.brandPrimary || '#d95338')}" title="Primary"></span>
+                            <span class="history-swatch" style="background:${escapeHtml(c.brandSage || '#237a65')}" title="Secondary"></span>
+                        </div>
+                    </div>
+                    <p class="history-prompt">"${escapeHtml(item.prompt)}"</p>
+                    <div class="history-foot">
+                        <span>${escapeHtml(item.provider)} · ${dt}</span>
+                        ${item.isActive
+                            ? '<span class="mini-pill mini-pill-sage" style="cursor:default;">Active</span>'
+                            : `<button type="button" class="mini-pill" data-restore-theme="${item.id}">Restore</button>`}
+                    </div>
+                </div>`;
+        }).join('');
     }
 
     function startClock() {
@@ -659,7 +735,10 @@
                         <h3 class="card-name" title="${escapeHtml(device.name)}">${escapeHtml(device.name)}</h3>
                         <div class="card-type-badge">
                             <span class="card-state-dot"></span>
-                            <span class="card-meta-text">${escapeHtml(device.deviceType)} · ${escapeHtml(device.roomName)}</span>
+                            <span class="card-meta-text">${escapeHtml(device.deviceType)}</span>
+                            <select class="card-room-select" data-action="move-room" aria-label="Change room">
+                                ${state.rooms.map(r => `<option value="${r.id}" ${device.roomId === r.id ? 'selected' : ''}>${escapeHtml(r.name)}</option>`).join('')}
+                            </select>
                             <span class="watt-pill">${device.liveWatts}W</span>
                         </div>
                     </div>
@@ -931,7 +1010,7 @@
             const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
             if (e.key === 'Escape') {
-                [addTypeModalBackdrop, addModalBackdrop, sceneModalBackdrop, roomModalBackdrop, drawerBackdrop].forEach(b => {
+                [addTypeModalBackdrop, addModalBackdrop, sceneModalBackdrop, roomModalBackdrop, drawerBackdrop, aiStudioBackdrop, mobileModalBackdrop].forEach(b => {
                     if (!b.classList.contains('hidden')) closeModal(b);
                 });
                 return;
@@ -942,7 +1021,281 @@
             else if (e.key.toLowerCase() === 'n') openAddDeviceModal();
             else if (e.key.toLowerCase() === 't') openAddTypeModal();
             else if (e.key.toLowerCase() === 'a') openModal(drawerBackdrop);
+            else if (e.key.toLowerCase() === 'i') openModal(aiStudioBackdrop, aiPromptInput);
             else if (e.key.toLowerCase() === 'd') toggleTheme();
+        });
+
+        // AI Studio Drawer
+        const syncAiKeyVisibility = () => {
+            const isBuiltIn = aiProviderSelect.value === 'builtin';
+            aiKeyGroup.classList.toggle('hidden', isBuiltIn);
+        };
+        if (window.AtelierTheme) {
+            aiProviderSelect.value = window.AtelierTheme.getSavedProvider();
+            aiApiKeyInput.value = window.AtelierTheme.getSavedApiKey();
+        }
+        syncAiKeyVisibility();
+
+        aiProviderSelect.addEventListener('change', () => {
+            window.AtelierTheme?.setSavedProvider(aiProviderSelect.value);
+            syncAiKeyVisibility();
+        });
+        aiApiKeyInput.addEventListener('change', () => {
+            window.AtelierTheme?.setSavedApiKey(aiApiKeyInput.value.trim());
+        });
+
+        openAiStudioBtn.addEventListener('click', () => {
+            aiThemeError.classList.add('hidden');
+            openModal(aiStudioBackdrop, aiPromptInput);
+        });
+        closeAiStudioBtn.addEventListener('click', () => closeModal(aiStudioBackdrop));
+        aiStudioBackdrop.addEventListener('click', (e) => { if (e.target === aiStudioBackdrop) closeModal(aiStudioBackdrop); });
+
+        quickVibeChips.addEventListener('click', (e) => {
+            const chip = e.target.closest('[data-vibe]');
+            if (!chip) return;
+            aiPromptInput.value = chip.dataset.vibe;
+            aiPromptInput.focus();
+        });
+
+        const aiCancelReqBtn = $('aiCancelReqBtn');
+        const aiPerfMeta = $('aiPerfMeta');
+        const aiImageModeSelect = $('aiImageModeSelect');
+        const aiPhotoPickerWrap = $('aiPhotoPickerWrap');
+        const aiPhotoPickerGrid = $('aiPhotoPickerGrid');
+
+        if (aiImageModeSelect) {
+            aiImageModeSelect.value = localStorage.getItem('atelier-ai-image-mode') || 'auto';
+            aiImageModeSelect.addEventListener('change', () => {
+                localStorage.setItem('atelier-ai-image-mode', aiImageModeSelect.value);
+            });
+        }
+
+        const renderPhotoPicker = (candidates, activeUrl) => {
+            if (!aiPhotoPickerWrap || !aiPhotoPickerGrid) return;
+            if (!candidates || candidates.length <= 1) {
+                aiPhotoPickerWrap.classList.add('hidden');
+                aiPhotoPickerGrid.innerHTML = '';
+                return;
+            }
+            aiPhotoPickerGrid.innerHTML = candidates.slice(0, 6).map((url, idx) => {
+                const isSelected = url === activeUrl;
+                const badge = url.startsWith('/generated-bg/') ? 'AI' : `#${idx + 1}`;
+                return `
+                    <button type="button" class="ai-photo-thumb ${isSelected ? 'active' : ''}" data-pick-bg="${escapeHtml(url)}" title="Click to set as background">
+                        <img src="${escapeHtml(url)}" alt="Backdrop option ${idx + 1}" loading="lazy" />
+                        <span>${badge}</span>
+                    </button>`;
+            }).join('');
+            aiPhotoPickerWrap.classList.remove('hidden');
+        };
+
+        aiPhotoPickerGrid?.addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-pick-bg]');
+            if (!btn) return;
+            const pickedUrl = btn.dataset.pickBg;
+            try {
+                const updated = await apiRequest('/api/theme/background', {
+                    method: 'POST',
+                    body: JSON.stringify({ imageUrl: pickedUrl })
+                });
+                state.themeState = updated;
+                window.AtelierTheme?.apply(updated.activeTheme, updated.isDefault);
+                aiPhotoPickerGrid.querySelectorAll('.ai-photo-thumb').forEach(el => {
+                    el.classList.toggle('active', el.dataset.pickBg === pickedUrl);
+                });
+                showToast('Background swapped!', 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+
+        aiCancelReqBtn?.addEventListener('click', () => {
+            if (state.aiAbortController) {
+                state.aiAbortController.abort();
+                state.aiAbortController = null;
+            }
+        });
+
+        aiThemeForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            aiThemeError.classList.add('hidden');
+            const prompt = aiPromptInput.value.trim();
+            if (!prompt) {
+                aiThemeError.textContent = 'Please describe the style you want.';
+                aiThemeError.classList.remove('hidden');
+                return;
+            }
+
+            if (state.aiAbortController) state.aiAbortController.abort();
+            state.aiAbortController = new AbortController();
+
+            aiApplyBtn.disabled = true;
+            aiApplyBtn.textContent = 'Designing…';
+            aiCancelReqBtn?.classList.remove('hidden');
+            try {
+                const themeState = await apiRequest('/api/theme/ai', {
+                    method: 'POST',
+                    signal: state.aiAbortController.signal,
+                    body: JSON.stringify({
+                        prompt,
+                        provider: aiProviderSelect.value,
+                        apiKey: aiApiKeyInput.value.trim() || null,
+                        imageMode: aiImageModeSelect?.value || 'auto'
+                    })
+                });
+                state.themeState = themeState;
+                window.AtelierTheme?.apply(themeState.activeTheme, themeState.isDefault);
+                renderThemeHistory();
+                renderPhotoPicker(themeState.photoCandidates || [], themeState.activeTheme?.backgroundImageUrl || '');
+
+                const timingText = themeState.elapsedMs != null
+                    ? `${themeState.elapsedMs >= 1000 ? (themeState.elapsedMs / 1000).toFixed(2) + 's' : themeState.elapsedMs + 'ms'} · ${themeState.modelUsed || 'ai'}`
+                    : '';
+                const imgMeta = themeState.imageSource
+                    ? ` · ${themeState.imageSource}${themeState.imageDecisionReason ? ` (${themeState.imageDecisionReason})` : ''}`
+                    : '';
+                if (aiPerfMeta && (timingText || imgMeta)) {
+                    aiPerfMeta.textContent = `Completed in ${timingText}${imgMeta}`;
+                    aiPerfMeta.classList.remove('hidden');
+                }
+                const summary = themeState.activeTheme.summary || `Applied '${themeState.activeTheme.name}'!`;
+                showToast(timingText ? `${summary} (${timingText})` : summary, 'success');
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    showToast('AI request cancelled', 'info');
+                } else {
+                    aiThemeError.textContent = err.message;
+                    aiThemeError.classList.remove('hidden');
+                }
+            } finally {
+                state.aiAbortController = null;
+                aiApplyBtn.disabled = false;
+                aiApplyBtn.textContent = 'Transform UI';
+                aiCancelReqBtn?.classList.add('hidden');
+            }
+        });
+
+        aiResetBtn.addEventListener('click', async () => {
+            try {
+                const themeState = await apiRequest('/api/theme/reset', { method: 'POST' });
+                state.themeState = themeState;
+                window.AtelierTheme?.apply(themeState.activeTheme, themeState.isDefault);
+                renderThemeHistory();
+                renderPhotoPicker([], '');
+                aiPerfMeta?.classList.add('hidden');
+                showToast('Reset UI to default Atelier theme', 'info');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+
+        aiHistoryList.addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-restore-theme]');
+            if (!btn) return;
+            try {
+                const themeState = await apiRequest(`/api/theme/restore/${btn.dataset.restoreTheme}`, { method: 'POST' });
+                state.themeState = themeState;
+                window.AtelierTheme?.apply(themeState.activeTheme, themeState.isDefault);
+                renderThemeHistory();
+                renderPhotoPicker([], '');
+                showToast(`Restored '${themeState.activeTheme.name}'`, 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+
+        // Mobile App Modal + QR Code
+        openMobileModalBtn.addEventListener('click', async () => {
+            openModal(mobileModalBackdrop);
+            let url = `${location.origin}/mobile/`;
+            try {
+                const info = await apiRequest('/api/network-info');
+                url = info.lanMobileUrl || info.localMobileUrl || url;
+            } catch { /* fallback to location.origin */ }
+            lanMobileUrl.textContent = url;
+            const qrImg = $('mobileQrImg');
+            if (qrImg) {
+                qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=6&data=${encodeURIComponent(url)}`;
+            }
+        });
+        closeMobileModalBtn.addEventListener('click', () => closeModal(mobileModalBackdrop));
+        cancelMobileModalBtn.addEventListener('click', () => closeModal(mobileModalBackdrop));
+        mobileModalBackdrop.addEventListener('click', (e) => { if (e.target === mobileModalBackdrop) closeModal(mobileModalBackdrop); });
+        copyMobileUrlBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(lanMobileUrl.textContent);
+                showToast('Copied Mobile App URL!', 'success');
+            } catch {
+                showToast('Select and copy the URL manually.', 'info');
+            }
+        });
+
+        // Import JSON Backup
+        const importBtn = $('importBackupBtn');
+        const importInput = $('importBackupInput');
+        if (importBtn && importInput) {
+            importBtn.addEventListener('click', () => importInput.click());
+            importInput.addEventListener('change', async () => {
+                const file = importInput.files?.[0];
+                importInput.value = '';
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    const parsed = JSON.parse(text);
+                    const res = await apiRequest('/api/import', { method: 'POST', body: JSON.stringify(parsed) });
+                    showToast(`Imported ${res.devicesAdded} device(s), ${res.roomsAdded} room(s), ${res.typesAdded} type(s)!`, 'success');
+                    await loadAllState();
+                } catch (err) {
+                    showToast(`Import failed: ${err.message}`, 'error');
+                }
+            });
+        }
+
+        // Voice Control (Web Speech API — Turkish & English)
+        const voiceBtn = $('voiceCmdBtn');
+        if (voiceBtn) {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            voiceBtn.addEventListener('click', () => {
+                if (!SpeechRec) {
+                    showToast('Voice control requires Chrome or Edge browser.', 'info');
+                    return;
+                }
+                const rec = new SpeechRec();
+                rec.lang = navigator.language || 'tr-TR';
+                rec.interimResults = false;
+                rec.maxAlternatives = 1;
+                voiceBtn.classList.add('btn-voice-listening');
+                showToast('Listening… Say a scene or device command', 'info');
+
+                rec.onresult = async (ev) => {
+                    const transcript = (ev.results[0]?.[0]?.transcript || '').trim();
+                    if (!transcript) return;
+                    await handleVoiceCommand(transcript);
+                };
+                rec.onerror = (ev) => showToast(`Voice error: ${ev.error}`, 'error');
+                rec.onend = () => voiceBtn.classList.remove('btn-voice-listening');
+                rec.start();
+            });
+        }
+
+        // Room Transfer on Device Card
+        devicesGrid.addEventListener('change', async (e) => {
+            const sel = e.target.closest('[data-action="move-room"]');
+            if (!sel) return;
+            const card = sel.closest('.device-card');
+            if (!card) return;
+            const name = card.dataset.name;
+            try {
+                const updated = await apiRequest(`/api/devices/${encodeURIComponent(name)}/room`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ roomId: Number(sel.value) })
+                });
+                showToast(`Moved '${updated.name}' to ${updated.roomName}`, 'success');
+                await loadAllState();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
         });
 
         // Drawer
@@ -1017,6 +1370,8 @@
         // Modals Open/Close
         openAddModalBtn.addEventListener('click', openAddDeviceModal);
         emptyAddBtn.addEventListener('click', openAddDeviceModal);
+        $('floatingAddDeviceBtn')?.addEventListener('click', openAddDeviceModal);
+        $('aboveGridAddBtn')?.addEventListener('click', openAddDeviceModal);
         closeAddModalBtn.addEventListener('click', () => closeModal(addModalBackdrop));
         cancelAddModalBtn.addEventListener('click', () => closeModal(addModalBackdrop));
         addModalBackdrop.addEventListener('click', (e) => { if (e.target === addModalBackdrop) closeModal(addModalBackdrop); });
@@ -1251,21 +1606,29 @@
             await loadAllState(true);
         });
 
-        // 3D Card Tilt & Spotlight
+        // rAF-Throttled 3D Card Tilt & Spotlight (zero layout thrashing)
         devicesGrid.addEventListener('mousemove', (e) => {
             const card = e.target.closest('.device-card');
             if (!card) return;
-            const rect = card.getBoundingClientRect();
-            card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-            card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+            const clientX = e.clientX;
+            const clientY = e.clientY;
+            const onRange = Boolean(e.target.closest('input[type="range"]'));
 
-            if (e.target.closest('input[type="range"]')) {
-                card.style.transform = 'translateY(-3px)';
-                return;
-            }
-            const rx = (((e.clientY - rect.top) / rect.height - 0.5) * -5.5).toFixed(2);
-            const ry = (((e.clientX - rect.left) / rect.width - 0.5) * 5.5).toFixed(2);
-            card.style.transform = `translateY(-4px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+            if (state.tiltRafId) return;
+            state.tiltRafId = requestAnimationFrame(() => {
+                state.tiltRafId = null;
+                const rect = card.getBoundingClientRect();
+                card.style.setProperty('--mx', `${clientX - rect.left}px`);
+                card.style.setProperty('--my', `${clientY - rect.top}px`);
+
+                if (onRange) {
+                    card.style.transform = 'translateY(-3px)';
+                    return;
+                }
+                const rx = (((clientY - rect.top) / rect.height - 0.5) * -5.5).toFixed(2);
+                const ry = (((clientX - rect.left) / rect.width - 0.5) * 5.5).toFixed(2);
+                card.style.transform = `translateY(-4px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+            });
         });
 
         devicesGrid.addEventListener('mouseout', (e) => {
@@ -1321,6 +1684,66 @@
             const device = state.devices.find(d => d.name === card?.dataset.name);
             if (device) scheduleSettingSave(device, Number(slider.value));
         });
+    }
+
+    async function handleVoiceCommand(transcript) {
+        const lower = transcript.toLowerCase();
+        try {
+            if (lower.includes('hepsini kapat') || lower.includes('all off') || lower.includes('turn off all')) {
+                await apiRequest('/api/devices/all-power', { method: 'POST', body: JSON.stringify({ isOn: false }) });
+                showToast(`Voice "${transcript}" -> All devices OFF`, 'success');
+                await loadAllState(true);
+                return;
+            }
+            if (lower.includes('hepsini aç') || lower.includes('all on') || lower.includes('turn on all')) {
+                await apiRequest('/api/devices/all-power', { method: 'POST', body: JSON.stringify({ isOn: true }) });
+                showToast(`Voice "${transcript}" -> All devices ON`, 'success');
+                await loadAllState(true);
+                return;
+            }
+
+            const matchedScene = state.scenes.find(s => lower.includes(s.name.toLowerCase()));
+            if (matchedScene) {
+                await apiRequest(`/api/scenes/${matchedScene.id}/execute`, { method: 'POST' });
+                showToast(`Voice "${transcript}" -> Scene '${matchedScene.name}'`, 'success');
+                await loadAllState(true);
+                return;
+            }
+
+            const matchedDevice = state.devices.find(d => lower.includes(d.name.toLowerCase()));
+            if (matchedDevice) {
+                const numMatch = lower.match(/\b(\d{1,3})\b/);
+                if (numMatch) {
+                    const val = Number(numMatch[1]);
+                    await apiRequest(`/api/devices/${encodeURIComponent(matchedDevice.name)}/setting`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ value: val })
+                    });
+                    showToast(`Voice "${transcript}" -> ${matchedDevice.name} = ${val}${matchedDevice.settingUnit}`, 'success');
+                } else if (lower.includes('kapat') || lower.includes('off')) {
+                    await apiRequest(`/api/devices/${encodeURIComponent(matchedDevice.name)}/power`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ isOn: false })
+                    });
+                    showToast(`Voice "${transcript}" -> ${matchedDevice.name} OFF`, 'success');
+                } else if (lower.includes('aç') || lower.includes('on')) {
+                    await apiRequest(`/api/devices/${encodeURIComponent(matchedDevice.name)}/power`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ isOn: true })
+                    });
+                    showToast(`Voice "${transcript}" -> ${matchedDevice.name} ON`, 'success');
+                } else {
+                    await apiRequest(`/api/devices/${encodeURIComponent(matchedDevice.name)}/toggle`, { method: 'POST' });
+                    showToast(`Voice "${transcript}" -> Toggled ${matchedDevice.name}`, 'success');
+                }
+                await loadAllState(true);
+                return;
+            }
+
+            showToast(`Heard "${transcript}" — no matching scene or device`, 'info');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
     }
 
     function showToast(message, type = 'info') {
