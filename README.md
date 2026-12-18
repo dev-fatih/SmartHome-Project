@@ -71,3 +71,7 @@ Both apps share the same local `smarthome.db` database, which is created automat
 - **Backend:** C#, .NET 10, ASP.NET Core Minimal API
 - **Database:** SQLite + Entity Framework Core
 - **Frontend:** HTML5, CSS3, Vanilla JavaScript, Animated SVGs
+
+## Development Note
+
+This project started as a hand-written C# console app to practice OOP fundamentals and evolved into a full-stack application with SQLite, a REST API, and an animated web UI through an AI-assisted workflow - focusing on clean architecture, code review, and iterative learning rather than writing boilerplate manually.
