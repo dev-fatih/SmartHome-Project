@@ -7,7 +7,7 @@ namespace SmartHome.Core.Devices
         private int _settingValue;
 
         public string Name { get; }
-        public string DeviceType => GetType().Name;
+        public virtual string DeviceType => GetType().Name;
         public bool IsOn { get; private set; }
 
         public abstract string SettingName { get; }
@@ -32,7 +32,8 @@ namespace SmartHome.Core.Devices
             }
         }
 
-        protected SmartDevice(string name, int initialSetting, bool isOn = false)
+        // Used by subclasses that need to initialize range bounds before validating initialSetting.
+        protected SmartDevice(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -40,6 +41,12 @@ namespace SmartHome.Core.Devices
             }
 
             Name = name.Trim();
+            IsOn = false;
+        }
+
+        protected SmartDevice(string name, int initialSetting, bool isOn = false)
+            : this(name)
+        {
             IsOn = isOn;
             SettingValue = initialSetting;
         }

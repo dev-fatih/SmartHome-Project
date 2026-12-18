@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using SmartHome.Core.Data;
@@ -18,7 +19,7 @@ namespace SmartHome
 
             using (var db = new SmartHomeDbContext(dbOptions))
             {
-                await db.Database.EnsureCreatedAsync();
+                await DatabaseInitializer.InitializeAsync(db);
                 var service = new SmartHomeService(db);
 
                 bool running = true;
@@ -91,15 +92,19 @@ namespace SmartHome
                 return;
             }
 
-            Console.Write($"Device type ({DeviceRegistry.SupportedTypesSummary}): ");
+            IReadOnlyList<DeviceTypeEntity> allTypes = await service.GetAllDeviceTypesAsync();
+            string supportedSummary = string.Join(", ", allTypes.Select(t => t.TypeName));
+
+            Console.Write($"Device type ({supportedSummary}): ");
             if (!TryReadLine(out string deviceType))
             {
                 return;
             }
 
-            if (!DeviceRegistry.TryGet(deviceType, out DeviceTypeInfo typeInfo))
+            DeviceTypeEntity typeInfo = await service.GetDeviceTypeAsync(deviceType);
+            if (typeInfo == null)
             {
-                Console.WriteLine($"Unsupported device type '{deviceType.Trim()}'. Supported types: {DeviceRegistry.SupportedTypesSummary}.\n");
+                Console.WriteLine($"Unsupported device type '{deviceType.Trim()}'. Supported types: {supportedSummary}.\n");
                 return;
             }
 
@@ -112,8 +117,8 @@ namespace SmartHome
 
             try
             {
-                IDevice device = await service.AddDeviceAsync(name, typeInfo.TypeName, initialValue);
-                Console.WriteLine($"Device '{device.Name}' ({device.DeviceType}) added successfully.\n");
+                DeviceView device = await service.AddDeviceAsync(name, typeInfo.TypeName, initialValue);
+                Console.WriteLine($"Device '{device.Name}' ({device.DeviceType}) added in {device.RoomName}.\n");
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {
@@ -145,7 +150,7 @@ namespace SmartHome
 
             try
             {
-                IDevice updated = await service.UpdateSettingAsync(device.Name, newValue);
+                DeviceView updated = await service.UpdateSettingAsync(device.Name, newValue);
                 Console.WriteLine($"Updated '{updated.Name}' ({updated.SettingName}: {updated.SettingValue}{updated.SettingUnit}).\n");
             }
             catch (ArgumentOutOfRangeException ex)
@@ -162,7 +167,7 @@ namespace SmartHome
                 return;
             }
 
-            IDevice device = await service.TogglePowerAsync(name);
+            DeviceView device = await service.TogglePowerAsync(name);
             if (device == null)
             {
                 Console.WriteLine("Device not found. Please try again.\n");

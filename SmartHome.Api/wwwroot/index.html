@@ -1,51 +1,95 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="day">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SmartHome — Control Hub</title>
+    <title>Atelier Home — Smart Control Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-    <!-- Ambient Animated Background -->
-    <div class="ambient-bg" aria-hidden="true">
-        <div class="orb orb-1"></div>
-        <div class="orb orb-2"></div>
-        <div class="orb orb-3"></div>
-        <div class="grid-overlay"></div>
+    <!-- Warm Organic Ambient Canvas -->
+    <div class="ambient-canvas" aria-hidden="true">
+        <div class="sunbeam sunbeam-1"></div>
+        <div class="sunbeam sunbeam-2"></div>
+        <div class="sunbeam sunbeam-3"></div>
+        <div class="paper-grain"></div>
     </div>
 
     <div class="app-shell">
-        <!-- Header -->
+        <!-- Top Navigation -->
         <header class="topbar">
             <div class="brand">
-                <div class="brand-mark" aria-hidden="true">
-                    <svg viewBox="0 0 28 28" fill="none">
-                        <path d="M4 13.2L14 5L24 13.2V23C24 23.8 23.3 24.5 22.5 24.5H5.5C4.7 24.5 4 23.8 4 23V13.2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-                        <circle cx="14" cy="16.5" r="3" fill="currentColor"/>
+                <div class="brand-emblem" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none">
+                        <path d="M5 15.2L16 6L27 15.2V26C27 26.8 26.3 27.5 25.5 27.5H6.5C5.7 27.5 5 26.8 5 26V15.2Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+                        <path d="M12.5 27.5V19.5C12.5 18.4 13.4 17.5 14.5 17.5H17.5C18.6 17.5 19.5 18.4 19.5 19.5V27.5" stroke="currentColor" stroke-width="2.1"/>
                     </svg>
                 </div>
-                <div>
-                    <h1>SmartHome</h1>
-                    <div class="status-pill">
-                        <span class="pulse-dot" id="apiStatusDot"></span>
-                        <span id="apiStatusText">Connected to SQLite Hub</span>
+                <div class="brand-copy">
+                    <h1>Atelier Home</h1>
+                    <div class="hub-status">
+                        <span class="live-dot" id="apiStatusDot"></span>
+                        <span id="apiStatusText">Connecting…</span>
                     </div>
                 </div>
             </div>
 
+            <div class="search-box">
+                <svg viewBox="0 0 20 20" fill="none" class="search-icon">
+                    <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <input id="searchInput" type="search" placeholder="Search devices or rooms… (/)" autocomplete="off" />
+            </div>
+
             <div class="topbar-actions">
-                <button id="allOffBtn" class="btn btn-ghost" type="button" title="Turn off all active devices">
-                    <svg viewBox="0 0 20 20" fill="none" class="btn-icon">
+                <button id="themeToggleBtn" class="btn btn-icon-pill" type="button" title="Day / Evening ambiance (D)" aria-label="Toggle theme">
+                    <svg class="theme-icon icon-sun" viewBox="0 0 20 20" fill="none">
+                        <circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.8"/>
+                        <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                    </svg>
+                    <svg class="theme-icon icon-moon" viewBox="0 0 20 20" fill="none">
+                        <path d="M16.2 12.6A6.8 6.8 0 017.4 3.8a6.8 6.8 0 108.8 8.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+
+                <button id="openDrawerBtn" class="btn btn-surface" type="button" title="Activity & Automations (A)">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
+                        <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.7"/>
+                        <path d="M10 6v4.2l2.8 1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Activity</span>
+                    <span class="nav-badge" id="automationCountBadge">0</span>
+                </button>
+
+                <a href="/api/export" class="btn btn-icon-pill" title="Export JSON Backup" aria-label="Export backup" download>
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
+                        <path d="M10 3.5v9m0 0l-3.2-3.2M10 12.5l3.2-3.2M4 15.5h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </a>
+
+                <button id="allOffBtn" class="btn btn-surface" type="button" title="Turn off all active devices">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
                         <path d="M10 3v6m4.24-3.24a6 6 0 11-8.48 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                     </svg>
                     <span>All Off</span>
                 </button>
-                <button id="openAddModalBtn" class="btn btn-primary" type="button">
-                    <svg viewBox="0 0 20 20" fill="none" class="btn-icon">
+
+                <button id="openAddTypeModalBtn" class="btn btn-surface" type="button" title="Create custom device type (T)">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
+                        <rect x="3" y="3" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
+                        <rect x="11" y="3" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
+                        <rect x="3" y="11" width="6" height="6" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
+                        <path d="M14 11.5v5M11.5 14h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                    <span>New Type</span>
+                </button>
+
+                <button id="openAddModalBtn" class="btn btn-primary" type="button" title="Add device (N)">
+                    <svg viewBox="0 0 20 20" fill="none" class="btn-svg">
                         <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                     </svg>
                     <span>Add Device</span>
@@ -53,81 +97,223 @@
             </div>
         </header>
 
-        <!-- Summary KPI Strip -->
-        <section class="stats-bar" aria-label="Home overview">
-            <div class="stat-card">
-                <span class="stat-label">Total Devices</span>
-                <span class="stat-value" id="statTotal">0</span>
+        <!-- Hero Overview Strip: Activity Ring + Live Energy Sparkline + KPIs -->
+        <section class="hero-strip" aria-label="Home telemetry">
+            <div class="hero-pulse-card">
+                <div class="ring-container">
+                    <svg viewBox="0 0 88 88" class="activity-ring">
+                        <circle class="ring-track" cx="44" cy="44" r="36" fill="none" stroke-width="6"/>
+                        <circle id="activityRingFill" class="ring-fill" cx="44" cy="44" r="36" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="226.19" stroke-dashoffset="226.19"/>
+                    </svg>
+                    <div class="ring-center">
+                        <span id="statActivePct">0%</span>
+                    </div>
+                </div>
+                <div class="hero-pulse-copy">
+                    <span class="eyebrow">Home Activity</span>
+                    <h2 id="heroHeadline">Calm &amp; Standby</h2>
+                    <p id="heroSubline">All devices are resting quietly.</p>
+                </div>
             </div>
-            <div class="stat-card">
-                <span class="stat-label">Active Now</span>
-                <span class="stat-value stat-accent" id="statActive">0</span>
+
+            <div class="energy-card">
+                <div class="energy-top">
+                    <div>
+                        <span class="eyebrow">Live Energy Draw</span>
+                        <div class="energy-readout">
+                            <span id="energyWatts">0 W</span>
+                            <span class="energy-cost" id="energyCost">$0.00/hr</span>
+                        </div>
+                    </div>
+                    <span class="energy-daily" id="energyDaily">0.0 kWh/day</span>
+                </div>
+                <svg viewBox="0 0 240 44" class="sparkline-svg" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="var(--brand-primary)" stop-opacity="0.32"/>
+                            <stop offset="100%" stop-color="var(--brand-primary)" stop-opacity="0"/>
+                        </linearGradient>
+                    </defs>
+                    <path id="sparkArea" d="" fill="url(#sparkFill)"/>
+                    <path id="sparkLine" d="" fill="none" stroke="var(--brand-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
             </div>
-            <div class="stat-card">
-                <span class="stat-label">Standby</span>
-                <span class="stat-value" id="statStandby">0</span>
-            </div>
-            <div class="stat-card stat-clock">
-                <span class="stat-label">Local Time</span>
-                <span class="stat-value" id="statClock">--:--</span>
+
+            <div class="kpi-cluster">
+                <div class="kpi-tile">
+                    <span class="kpi-label">Devices</span>
+                    <span class="kpi-value" id="statTotal">0</span>
+                </div>
+                <div class="kpi-tile">
+                    <span class="kpi-label">Active</span>
+                    <span class="kpi-value kpi-sage" id="statActive">0</span>
+                </div>
+                <div class="kpi-tile">
+                    <span class="kpi-label">Rooms</span>
+                    <span class="kpi-value" id="statRooms">0</span>
+                </div>
+                <div class="kpi-tile">
+                    <span class="kpi-label">Clock</span>
+                    <span class="kpi-value" id="statClock">--:--</span>
+                </div>
             </div>
         </section>
 
-        <!-- Filter Chips -->
-        <nav class="filter-bar" id="filterBar" aria-label="Filter by device type">
-            <!-- Populated dynamically -->
-        </nav>
+        <!-- One-Click Scenes Strip -->
+        <section class="scenes-section" aria-label="Quick scenes">
+            <div class="section-head">
+                <span class="section-title">Quick Scenes</span>
+                <button id="openSaveSceneBtn" class="link-btn" type="button">+ Save Current State as Scene</button>
+            </div>
+            <div id="scenesRow" class="scenes-row">
+                <!-- Dynamic -->
+            </div>
+        </section>
+
+        <!-- Room Selector + Type Filter Ribbon -->
+        <section class="filters-stack" aria-label="Filters">
+            <div class="room-bar-wrap">
+                <nav class="room-bar" id="roomBar" aria-label="Filter by room"></nav>
+                <div id="roomQuickActions" class="room-quick-actions hidden">
+                    <button id="roomOnBtn" class="mini-pill mini-pill-sage" type="button">Room ON</button>
+                    <button id="roomOffBtn" class="mini-pill" type="button">Room OFF</button>
+                </div>
+            </div>
+            <nav class="filter-bar" id="filterBar" aria-label="Filter by device type"></nav>
+        </section>
 
         <!-- Devices Grid -->
         <main>
-            <div id="devicesGrid" class="devices-grid" aria-live="polite">
-                <!-- Populated dynamically -->
-            </div>
+            <div id="devicesGrid" class="devices-grid" aria-live="polite"></div>
 
             <div id="emptyState" class="empty-state hidden">
-                <div class="empty-illustration" aria-hidden="true">
-                    <svg viewBox="0 0 64 64" fill="none">
-                        <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.4"/>
-                        <path d="M18 31L32 19L46 31V46H18V31Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-                        <path d="M32 29v10M27 34h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <div class="empty-art" aria-hidden="true">
+                    <svg viewBox="0 0 80 80" fill="none">
+                        <circle cx="40" cy="40" r="34" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.45"/>
+                        <path d="M22 39L40 24L58 39V57H22V39Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                        <path d="M40 36v12M34 42h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
                     </svg>
                 </div>
-                <h2>No smart devices yet</h2>
-                <p>Add an AC, TV, Balcony Door, Smart Light, or Smart Window to control your home in real time.</p>
-                <button id="emptyAddBtn" class="btn btn-primary" type="button">Add Your First Device</button>
+                <h2>Your space is ready</h2>
+                <p>Add a built-in device or invent your own custom device type to bring your smart home to life.</p>
+                <div class="empty-actions">
+                    <button id="emptyAddBtn" class="btn btn-primary" type="button">Add First Device</button>
+                    <button id="emptyAddTypeBtn" class="btn btn-surface" type="button">Create Custom Type</button>
+                </div>
             </div>
         </main>
     </div>
 
-    <!-- Add Device Modal -->
+    <!-- ==================== Slide-Over Drawer: Activity & Automations ==================== -->
+    <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true">
+        <aside class="side-drawer" role="dialog" aria-label="Activity and Automations">
+            <div class="drawer-header">
+                <div class="drawer-tabs">
+                    <button type="button" class="drawer-tab active" data-drawer-tab="activity">Activity Log</button>
+                    <button type="button" class="drawer-tab" data-drawer-tab="automations">Automations</button>
+                </div>
+                <button id="closeDrawerBtn" class="icon-btn" type="button" aria-label="Close drawer">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+
+            <!-- Tab 1: Activity Timeline -->
+            <div id="drawerTabActivity" class="drawer-pane">
+                <div class="drawer-subbar">
+                    <span>Recent Home Events</span>
+                    <button id="clearActivityBtn" class="link-btn" type="button">Clear log</button>
+                </div>
+                <div id="activityList" class="activity-list"></div>
+            </div>
+
+            <!-- Tab 2: Automations & Timers -->
+            <div id="drawerTabAutomations" class="drawer-pane hidden">
+                <form id="automationForm" class="automation-form" novalidate>
+                    <div class="form-group">
+                        <label for="autoNameInput">Rule Name</label>
+                        <input id="autoNameInput" type="text" placeholder="e.g. Night Lights Off, 15m Sleep Timer" maxlength="80" required />
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="autoTriggerSelect">Trigger</label>
+                            <select id="autoTriggerSelect">
+                                <option value="Countdown">Countdown Timer</option>
+                                <option value="DailyTime">Daily Schedule</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="autoDelayGroup">
+                            <label for="autoDelayInput">In Minutes</label>
+                            <input id="autoDelayInput" type="number" min="1" max="1440" value="15" />
+                        </div>
+                        <div class="form-group hidden" id="autoTimeGroup">
+                            <label for="autoTimeInput">Time (24h)</label>
+                            <input id="autoTimeInput" type="time" value="23:00" />
+                        </div>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="autoActionSelect">Action</label>
+                            <select id="autoActionSelect">
+                                <option value="RunScene">Run Scene</option>
+                                <option value="DeviceOn">Turn Device ON</option>
+                                <option value="DeviceOff">Turn Device OFF</option>
+                                <option value="AllOff">Turn All OFF</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="autoTargetGroup">
+                            <label for="autoTargetSelect">Target</label>
+                            <select id="autoTargetSelect"></select>
+                        </div>
+                    </div>
+
+                    <div id="autoFormError" class="form-error hidden"></div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;">Create Automation</button>
+                </form>
+
+                <div class="drawer-subbar" style="margin-top: 18px;">
+                    <span>Scheduled Rules</span>
+                </div>
+                <div id="automationsList" class="automations-list"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- ==================== Modal 1: Add Device ==================== -->
     <div id="addModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
         <div class="modal-card">
             <div class="modal-header">
                 <div>
                     <h2 id="addModalTitle">Add Smart Device</h2>
-                    <p class="modal-subtitle">Choose a device type and configure its initial state.</p>
+                    <p class="modal-subtitle">Assign a room, pick a type, and set its initial value.</p>
                 </div>
                 <button id="closeAddModalBtn" class="icon-btn" type="button" aria-label="Close">
-                    <svg viewBox="0 0 20 20" fill="none">
-                        <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                    </svg>
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
                 </button>
             </div>
 
             <form id="addDeviceForm" novalidate>
-                <div class="form-group">
-                    <label for="deviceNameInput">Device Name</label>
-                    <input id="deviceNameInput" type="text" placeholder="e.g. Living Room AC, Main Balcony" maxlength="100" required autocomplete="off" />
-                </div>
-
-                <div class="form-group">
-                    <label>Device Type</label>
-                    <div id="typePickerGrid" class="type-picker-grid">
-                        <!-- Populated from /api/device-types -->
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="deviceNameInput">Device Name</label>
+                        <input id="deviceNameInput" type="text" placeholder="e.g. Living Room AC" maxlength="100" required autocomplete="off" />
+                    </div>
+                    <div class="form-group">
+                        <label for="deviceRoomSelect">Room</label>
+                        <select id="deviceRoomSelect"></select>
                     </div>
                 </div>
 
-                <div class="form-group slider-group" id="initialSettingGroup">
+                <div class="form-group">
+                    <div class="label-row">
+                        <label>Device Type</label>
+                        <button type="button" id="inlineNewTypeBtn" class="link-btn">+ Create new type</button>
+                    </div>
+                    <div id="typePickerGrid" class="type-picker-grid"></div>
+                </div>
+
+                <div class="form-group slider-box">
                     <div class="slider-header">
                         <label id="initialSettingLabel" for="initialSettingSlider">Initial Value</label>
                         <span class="slider-readout" id="initialSettingReadout">--</span>
@@ -142,16 +328,145 @@
                 <div id="formError" class="form-error hidden" role="alert"></div>
 
                 <div class="modal-footer">
-                    <button id="cancelAddModalBtn" class="btn btn-ghost" type="button">Cancel</button>
-                    <button id="submitAddDeviceBtn" class="btn btn-primary" type="submit">
-                        <span>Add Device</span>
-                    </button>
+                    <button id="cancelAddModalBtn" class="btn btn-surface" type="button">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Device</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Toast Container -->
+    <!-- ==================== Modal 2: Create Custom Device Type ==================== -->
+    <div id="addTypeModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addTypeModalTitle">
+        <div class="modal-card modal-card-wide">
+            <div class="modal-header">
+                <div>
+                    <h2 id="addTypeModalTitle">Create Custom Device Type</h2>
+                    <p class="modal-subtitle">Define your own category, range, power draw, icon, and accent color.</p>
+                </div>
+                <button id="closeAddTypeModalBtn" class="icon-btn" type="button" aria-label="Close">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+
+            <form id="addTypeForm" novalidate>
+                <div class="type-preview-banner" id="typePreviewBanner">
+                    <div class="preview-icon-wrap" id="previewIconWrap"></div>
+                    <div class="preview-info">
+                        <strong id="previewTypeName">Humidifier</strong>
+                        <span id="previewTypeRange">Humidity · 30–80% · 40W</span>
+                    </div>
+                    <span class="preview-tag">Live Preview</span>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="newTypeNameInput">Type Name</label>
+                        <input id="newTypeNameInput" type="text" placeholder="e.g. Humidifier, SmartCurtain" maxlength="50" required autocomplete="off" />
+                    </div>
+                    <div class="form-group">
+                        <label for="newSettingNameInput">Setting Name</label>
+                        <input id="newSettingNameInput" type="text" placeholder="e.g. Humidity, Open Level" maxlength="50" required autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="form-grid-4">
+                    <div class="form-group">
+                        <label for="newMinInput">Min</label>
+                        <input id="newMinInput" type="number" value="0" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="newMaxInput">Max</label>
+                        <input id="newMaxInput" type="number" value="100" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="newUnitInput">Unit</label>
+                        <input id="newUnitInput" type="text" value="%" placeholder="%, °C" maxlength="16" autocomplete="off" />
+                    </div>
+                    <div class="form-group">
+                        <label for="newWattsInput">Power (W)</label>
+                        <input id="newWattsInput" type="number" value="45" min="0" max="20000" required />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Icon</label>
+                    <div id="iconPickerRow" class="icon-picker-row"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Accent Color</label>
+                    <div id="colorSwatchRow" class="color-swatch-row"></div>
+                </div>
+
+                <div id="typeFormError" class="form-error hidden" role="alert"></div>
+
+                <div class="modal-footer">
+                    <button id="cancelAddTypeModalBtn" class="btn btn-surface" type="button">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Device Type</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== Modal 3: Save Snapshot Scene ==================== -->
+    <div id="sceneModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sceneModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="sceneModalTitle">Save Current State as Scene</h2>
+                    <p class="modal-subtitle">Captures every device's current ON/OFF state and setting for 1-click replay.</p>
+                </div>
+                <button id="closeSceneModalBtn" class="icon-btn" type="button" aria-label="Close">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+
+            <form id="saveSceneForm" novalidate>
+                <div class="form-group">
+                    <label for="sceneNameInput">Scene Name</label>
+                    <input id="sceneNameInput" type="text" placeholder="e.g. Focus Mode, Dinner Party" maxlength="60" required autocomplete="off" />
+                </div>
+                <div class="form-group">
+                    <label for="sceneDescInput">Description (Optional)</label>
+                    <input id="sceneDescInput" type="text" placeholder="Short note about this ambiance" maxlength="200" autocomplete="off" />
+                </div>
+                <div id="sceneFormError" class="form-error hidden"></div>
+                <div class="modal-footer">
+                    <button id="cancelSceneModalBtn" class="btn btn-surface" type="button">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Scene</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== Modal 4: Add Room ==================== -->
+    <div id="roomModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="roomModalTitle">Add Room</h2>
+                    <p class="modal-subtitle">Organize your smart devices into zones.</p>
+                </div>
+                <button id="closeRoomModalBtn" class="icon-btn" type="button" aria-label="Close">
+                    <svg viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+
+            <form id="addRoomForm" novalidate>
+                <div class="form-group">
+                    <label for="roomNameInput">Room Name</label>
+                    <input id="roomNameInput" type="text" placeholder="e.g. Studio, Guest Room, Patio" maxlength="60" required autocomplete="off" />
+                </div>
+                <div id="roomFormError" class="form-error hidden"></div>
+                <div class="modal-footer">
+                    <button id="cancelRoomModalBtn" class="btn btn-surface" type="button">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Room</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Stack -->
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
     <script src="app.js"></script>
