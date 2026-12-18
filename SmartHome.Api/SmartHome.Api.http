@@ -1,0 +1,39 @@
+@baseUrl = http://localhost:5000
+
+### List supported device types and valid ranges
+GET {{baseUrl}}/api/device-types
+
+### List all devices
+GET {{baseUrl}}/api/devices
+
+### Add a BalconyDoor
+POST {{baseUrl}}/api/devices
+Content-Type: application/json
+
+{
+  "name": "MainBalcony",
+  "deviceType": "BalconyDoor",
+  "initialSetting": 50
+}
+
+### Update BalconyDoor opening
+PATCH {{baseUrl}}/api/devices/MainBalcony/setting
+Content-Type: application/json
+
+{
+  "value": 80
+}
+
+### Toggle BalconyDoor power
+POST {{baseUrl}}/api/devices/MainBalcony/toggle
+
+### Set BalconyDoor power explicitly
+PATCH {{baseUrl}}/api/devices/MainBalcony/power
+Content-Type: application/json
+
+{
+  "isOn": false
+}
+
+### Delete BalconyDoor
+DELETE {{baseUrl}}/api/devices/MainBalcony
