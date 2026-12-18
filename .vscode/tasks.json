@@ -3,12 +3,14 @@
     "tasks": [
         {
             "label": "build-api",
-            "command": "powershell",
-            "type": "shell",
+            "type": "process",
+            "command": "powershell.exe",
             "args": [
                 "-NoProfile",
-                "-Command",
-                "Get-CimInstance Win32_Process -Filter \"Name='dotnet.exe' OR Name='SmartHome.Api.exe'\" | Where-Object { $_.CommandLine -like '*SmartHome.Api*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; dotnet build '${workspaceFolder}/SmartHome.Api/SmartHome.Api.csproj' /property:GenerateFullPaths=true '/consoleloggerparameters:NoSummary;ForceNoAlign'"
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/.vscode/build-api.ps1"
             ],
             "problemMatcher": "$msCompile",
             "group": {
